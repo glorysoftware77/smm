@@ -21,8 +21,7 @@ class GeminiService
         }
 
         $key = $this->apiKey();
-        $model = config('services.gemini.model');
-        $url = 'https://generativelanguage.googleapis.com/v1beta/models/'.$model.':generateContent';
+        $url = rtrim((string) config('services.openrouter.base_url'), '/').'/chat/completions';
 
         $platformList = implode(', ', array_map('ucfirst', $platforms));
 
@@ -39,30 +38,29 @@ TXT;
 
         $response = Http::timeout(45)
             ->acceptJson()
-            ->post($url.'?key='.urlencode($key), [
-                'systemInstruction' => [
-                    'parts' => [['text' => $system]],
+            ->withToken($key)
+            ->withHeaders([
+                'HTTP-Referer' => (string) config('services.openrouter.referer'),
+                'X-Title' => (string) config('services.openrouter.title'),
+            ])
+            ->post($url, [
+                'model' => config('services.openrouter.model'),
+                'messages' => [
+                    ['role' => 'system', 'content' => $system],
+                    ['role' => 'user', 'content' => $prompt],
                 ],
-                'contents' => [
-                    [
-                        'role' => 'user',
-                        'parts' => [['text' => $prompt]],
-                    ],
-                ],
-                'generationConfig' => [
-                    'temperature' => 0.8,
-                    'responseMimeType' => 'application/json',
-                ],
+                'temperature' => 0.8,
+                'response_format' => ['type' => 'json_object'],
             ]);
 
         if (! $response->successful()) {
-            throw new RuntimeException('Gemini request failed: '.$response->body());
+            throw new RuntimeException('OpenRouter request failed: '.$response->body());
         }
 
-        $text = (string) data_get($response->json(), 'candidates.0.content.parts.0.text', '');
+        $text = (string) data_get($response->json(), 'choices.0.message.content', '');
 
         if ($text === '') {
-            throw new RuntimeException('Gemini returned empty copy.');
+            throw new RuntimeException('OpenRouter returned empty copy.');
         }
 
         $parsed = $this->parseJson($text);
@@ -72,7 +70,7 @@ TXT;
         $hashtags = $this->formatHashtags($parsed['hashtags'] ?? []);
 
         if ($title === '' && $description === '') {
-            throw new RuntimeException('Gemini did not return a title or description.');
+            throw new RuntimeException('OpenRouter did not return a title or description.');
         }
 
         return [
@@ -91,7 +89,7 @@ TXT;
         $decoded = json_decode($trimmed, true);
 
         if (! is_array($decoded)) {
-            throw new RuntimeException('Could not parse Gemini JSON.');
+            throw new RuntimeException('Could not parse OpenRouter JSON.');
         }
 
         return $decoded;
@@ -135,10 +133,10 @@ TXT;
 
     private function apiKey(): string
     {
-        $key = config('services.gemini.api_key');
+        $key = config('services.openrouter.api_key');
 
         if (! $key) {
-            throw new RuntimeException('GEMINI_API_KEY is not configured.');
+            throw new RuntimeException('OPENROUTER_API_KEY is not configured.');
         }
 
         return $key;

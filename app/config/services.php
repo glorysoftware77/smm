@@ -82,9 +82,15 @@ return [
         'profile_id' => env('ZERNIO_PROFILE_ID'),
     ],
 
-    'gemini' => [
-        'api_key' => env('GEMINI_API_KEY'),
-        'model' => env('GEMINI_MODEL', 'gemini-2.0-flash'),
+    /*
+    | OpenRouter — OpenAI-compatible gateway used for Gemini post copy generation.
+    */
+    'openrouter' => [
+        'api_key' => env('OPENROUTER_API_KEY'),
+        'model' => env('OPENROUTER_MODEL', 'google/gemini-2.0-flash-001'),
+        'base_url' => env('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1'),
+        'referer' => env('OPENROUTER_HTTP_REFERER', env('APP_URL')),
+        'title' => env('OPENROUTER_X_TITLE', env('APP_NAME', 'SMM')),
     ],
 
 ];
