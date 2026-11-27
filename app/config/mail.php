@@ -1,5 +1,27 @@
 <?php
 
+$contactSmtpPath = (string) env('CONTACT_SMTP_CONFIG', '/home/glorysoftwaretech.com/private/contact-config.php');
+$contactSmtp = [];
+if ($contactSmtpPath !== '' && strtolower($contactSmtpPath) !== 'none' && is_readable($contactSmtpPath)) {
+    $loaded = require $contactSmtpPath;
+    if (is_array($loaded)) {
+        $contactSmtp = $loaded;
+    }
+}
+
+$useContactSmtp = $contactSmtp !== [];
+$mailer = $useContactSmtp ? 'smtp' : env('MAIL_MAILER', 'log');
+$smtpScheme = env('MAIL_SCHEME');
+if ($useContactSmtp && $smtpScheme === null) {
+    $smtpScheme = (($contactSmtp['secure'] ?? '') === 'ssl') ? 'smtps' : 'smtp';
+}
+$smtpHost = $useContactSmtp ? (string) ($contactSmtp['host'] ?? '127.0.0.1') : env('MAIL_HOST', '127.0.0.1');
+$smtpPort = $useContactSmtp ? (int) ($contactSmtp['port'] ?? 587) : env('MAIL_PORT', 2525);
+$smtpUsername = $useContactSmtp ? ($contactSmtp['username'] ?? null) : env('MAIL_USERNAME');
+$smtpPassword = $useContactSmtp ? ($contactSmtp['password'] ?? null) : env('MAIL_PASSWORD');
+$fromAddress = $useContactSmtp ? (string) ($contactSmtp['from'] ?? '') : (string) env('MAIL_FROM_ADDRESS', 'hello@example.com');
+$fromName = $useContactSmtp ? (string) ($contactSmtp['from_name'] ?? '') : (string) env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel'));
+
 return [
 
     /*
@@ -14,7 +36,7 @@ return [
     |
     */
 
-    'default' => env('MAIL_MAILER', 'log'),
+    'default' => $mailer,
 
     /*
     |--------------------------------------------------------------------------
@@ -39,12 +61,12 @@ return [
 
         'smtp' => [
             'transport' => 'smtp',
-            'scheme' => env('MAIL_SCHEME'),
-            'url' => env('MAIL_URL'),
-            'host' => env('MAIL_HOST', '127.0.0.1'),
-            'port' => env('MAIL_PORT', 2525),
-            'username' => env('MAIL_USERNAME'),
-            'password' => env('MAIL_PASSWORD'),
+            'scheme' => $smtpScheme,
+            'url' => $useContactSmtp ? null : env('MAIL_URL'),
+            'host' => $smtpHost,
+            'port' => $smtpPort,
+            'username' => $smtpUsername,
+            'password' => $smtpPassword,
             'timeout' => null,
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
         ],
@@ -111,8 +133,8 @@ return [
     */
 
     'from' => [
-        'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
-        'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
+        'address' => $fromAddress !== '' ? $fromAddress : env('MAIL_FROM_ADDRESS', 'hello@example.com'),
+        'name' => $fromName !== '' ? $fromName : env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 
 ];
